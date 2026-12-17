@@ -21,6 +21,7 @@ export default function Home() {
   const [settings, setSettings] = useState<Settings>({ sound: true, alerts: true, dark: false });
   const [online, setOnline] = useState<number | null>(null);
   const [floatEmoji, setFloatEmoji] = useState("");
+  const [strangerLeft, setStrangerLeft] = useState(false);
   const [region, setRegion] = useState<Region>("worldwide");
   const [agreed, setAgreed] = useState(false);
   const [modal, setModal] = useState<string | null>(null);
@@ -173,7 +174,7 @@ export default function Home() {
   }, [region, demoStrangerSay, systemNotice]);
 
   const startSearch = useCallback(() => {
-    setScreen("searching");
+    setScreen("searching"); setStrangerLeft(false);
     setMessages([]); setFriendAsked(false); setFriendPrompt(false);
     if (WS_URL) {
       if (!socketRef.current) {
@@ -187,7 +188,7 @@ export default function Home() {
         s.on("matched", (data: { strangerId: string; country?: { flag: string; name: string } }) => {
           strangerIdRef.current = data.strangerId;
           setCountry(data.country ?? null);
-          setStatus("Connected"); setScreen("chat");
+          setStatus("Connected"); setStrangerLeft(false); setScreen("chat");
           if (isLateNight()) systemNotice("Late-night safety tip: don't share your phone number or address, and never meet a stranger alone.");
         });
         s.on("message", (data: { text: string }) => {
@@ -201,7 +202,7 @@ export default function Home() {
           setTimeout(() => setFloatEmoji(""), 1600);
           setMessages((prev) => { const c = [...prev]; for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "me") { c[i] = { ...c[i], reaction: emoji }; break; } return c; });
         });
-        s.on("stranger-left", () => { systemNotice("Stranger left the chat."); setStatus("Disconnected"); });
+        s.on("stranger-left", () => { setStrangerLeft(true); setTyping(false); setStatus("Stranger left"); systemNotice("Stranger left the chat."); beep(); });
         s.on("reconnecting", () => setStatus("Stranger has a weak signal. Reconnecting..."));
         s.on("friend-yes", () => addFriend());
       }
@@ -484,6 +485,13 @@ export default function Home() {
             )}
           </div>
 
+          {strangerLeft && (
+            <div className="fade-up mx-4 mb-2 rounded-3xl border border-red-300 bg-red-50 p-4 text-center dark:border-red-800 dark:bg-red-950/50">
+              <p className="text-base font-extrabold text-red-600 dark:text-red-300">Stranger left the chat 👋</p>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">The other person disconnected or pressed Next.</p>
+              <button onClick={() => { setStrangerLeft(false); startSearch(); }} className="mt-3 rounded-full bg-[#28B45A] px-6 py-2.5 font-extrabold text-white">Find new stranger</button>
+            </div>
+          )}
           <div className="flex items-center gap-1 px-4 pb-1">
             {EMOJIS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`React ${e}`} className="rounded-full p-1.5 text-xl transition hover:scale-125">{e}</button>)}
           </div>
