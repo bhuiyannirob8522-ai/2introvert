@@ -384,7 +384,7 @@ export default function Home() {
             {TURNSTILE_KEY && <p className="mt-4 text-center text-xs text-zinc-400">Bot check (Turnstile) will run before matching.</p>}
 
             <button disabled={!agreed} onClick={startSearch}
-              className="mt-6 w-full rounded-full bg-gradient-to-r from-[#241447] via-[#5B1E7A] to-[#28B45A] py-4 text-lg font-extrabold text-white shadow-lg transition enabled:active:scale-[0.98] disabled:opacity-40">
+              className="mt-6 w-full rounded-full bg-[#28B45A] py-4 text-lg font-extrabold text-white shadow-lg transition enabled:active:scale-[0.98] disabled:bg-zinc-300 disabled:text-zinc-600 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-300">
               Start chatting
             </button>
             {!WS_URL && <p className="mt-2 text-center text-xs text-zinc-400">Demo mode — a simulated stranger will chat with you.</p>}
@@ -426,7 +426,6 @@ export default function Home() {
               <p className="truncate text-sm font-bold">Stranger {country && <span title={country.name}>{country.flag}</span>}</p>
               <p className="truncate text-xs text-zinc-500">{status}</p>
             </div>
-            <button onClick={() => saveCurrentChat(messages)} aria-label="Save chat" className="flex shrink-0 items-center gap-1 rounded-full border border-zinc-300 px-3 py-2 text-sm font-bold dark:border-zinc-600"><Save size={16} /> Save</button>
             <button onClick={nextChat} className={`rounded-full px-5 py-2 text-sm font-extrabold text-white transition ${nextArmed ? "bg-red-500" : "bg-[#5B1E7A]"}`}>
               {nextArmed ? "Sure?" : "Next"}
             </button>
@@ -436,7 +435,6 @@ export default function Home() {
                 <div className="fade-up absolute right-0 top-11 z-40 w-64 rounded-2xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
                   <MenuItem icon={<Flag size={17} />} label="Report stranger" onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
                   <MenuItem icon={<Ban size={17} />} label="Block stranger (30 days)" onClick={() => { store.blockStranger(strangerIdRef.current); setMenuOpen(false); endChat(false); startSearch(); }} />
-                  <MenuItem icon={<Save size={17} />} label="Save chat on this phone" onClick={() => { saveCurrentChat(messages); setMenuOpen(false); }} />
                   <MenuItem icon={<ImageDown size={17} />} label="Save chat as picture" onClick={saveAsPicture} />
                   <div className="border-t border-zinc-100 px-3 dark:border-zinc-800">
                     <Toggle label="Sound" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
@@ -486,10 +484,9 @@ export default function Home() {
           </div>
 
           {strangerLeft && (
-            <div className="fade-up mx-4 mb-2 rounded-3xl border border-red-300 bg-red-50 p-4 text-center dark:border-red-800 dark:bg-red-950/50">
-              <p className="text-base font-extrabold text-red-600 dark:text-red-300">Stranger left the chat 👋</p>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">The other person disconnected or pressed Next.</p>
-              <button onClick={() => { setStrangerLeft(false); startSearch(); }} className="mt-3 rounded-full bg-[#28B45A] px-6 py-2.5 font-extrabold text-white">Find new stranger</button>
+            <div className="mx-4 mb-2 rounded-2xl bg-zinc-100 p-4 text-center dark:bg-zinc-800">
+              <p className="text-sm font-semibold">Stranger has left the chat.</p>
+              <button onClick={() => { setStrangerLeft(false); startSearch(); }} className="mt-3 rounded-full bg-[#28B45A] px-6 py-2.5 font-bold text-white">Find new stranger</button>
             </div>
           )}
           <div className="flex items-center gap-1 px-4 pb-1">
