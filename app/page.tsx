@@ -171,7 +171,7 @@ export default function Home() {
     setMessages([]); setFriendAsked(false); setFriendPrompt(false);
     if (WS_URL) {
       if (!socketRef.current) {
-        const s = io(WS_URL, { transports: ["websocket"] });
+        const s = io(WS_URL, { transports: ["polling", "websocket"] });
         socketRef.current = s;
         s.on("online", (n: number) => setOnline(n));
         s.on("matched", (data: { strangerId: string; country?: { flag: string; name: string } }) => {
