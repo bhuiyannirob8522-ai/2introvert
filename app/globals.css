@@ -11,3 +11,8 @@ body { font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto
 @keyframes typing-bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
 .typing-dot { animation: typing-bounce 1.1s infinite; }
 .blur-rude { filter: blur(6px); user-select: none; }
+
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+.dark body { background: #09090b; color: #fafafa; }
+input, textarea, select { color: inherit; }

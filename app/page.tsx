@@ -319,7 +319,7 @@ export default function Home() {
   // ---------- BAN SCREEN ----------
   if (screen === "ban") {
     return (
-      <main className="app-shell mx-auto flex w-full max-w-md flex-col items-center justify-center gap-4 overflow-x-hidden px-6 text-center">
+      <main className="app-shell mx-auto flex w-full max-w-md flex-col items-center justify-center gap-4 overflow-hidden bg-white px-6 text-center text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
         <ShieldAlert size={56} className="text-red-500" />
         <h1 className="text-2xl font-extrabold">You are temporarily banned</h1>
         <p className="text-sm text-zinc-500">Rules were broken in a chat. You can chat again in:</p>
@@ -337,7 +337,7 @@ export default function Home() {
   }
 
   return (
-    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-x-hidden bg-white shadow-xl dark:bg-zinc-900">
+    <main className="app-shell mx-auto flex w-full max-w-md flex-col overflow-hidden bg-white text-zinc-900 shadow-xl dark:bg-zinc-950 dark:text-zinc-50">
       {notice && <div className="fade-up fixed left-1/2 top-4 z-[60] w-[92%] max-w-sm -translate-x-1/2 rounded-2xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white shadow-2xl dark:bg-white dark:text-zinc-900">{notice}</div>}
 
       {/* ---------- HOME ---------- */}
@@ -353,7 +353,7 @@ export default function Home() {
             </div>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-5 pb-6 pt-8">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-8 [-webkit-overflow-scrolling:touch]">
             <div className="text-center">
               <Logo size="text-5xl" />
               <p className="mt-3 text-[15px] text-zinc-500 dark:text-zinc-400">Talk to one random stranger. Text only. No signup.</p>
@@ -425,6 +425,7 @@ export default function Home() {
               <p className="truncate text-sm font-bold">Stranger {country && <span title={country.name}>{country.flag}</span>}</p>
               <p className="truncate text-xs text-zinc-500">{status}</p>
             </div>
+            <button onClick={() => saveCurrentChat(messages)} aria-label="Save chat" className="flex shrink-0 items-center gap-1 rounded-full border border-zinc-300 px-3 py-2 text-sm font-bold dark:border-zinc-600"><Save size={16} /> Save</button>
             <button onClick={nextChat} className={`rounded-full px-5 py-2 text-sm font-extrabold text-white transition ${nextArmed ? "bg-red-500" : "bg-[#5B1E7A]"}`}>
               {nextArmed ? "Sure?" : "Next"}
             </button>
@@ -447,7 +448,7 @@ export default function Home() {
             </div>
           </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+          <div ref={scrollRef} className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch]">
             {messages.map((m) =>
               m.from === "system" ? (
                 <p key={m.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">{m.text}</p>
@@ -603,7 +604,7 @@ function SubScreen({ title, onBack, children }: { title: string; onBack: () => v
         <button onClick={onBack} className="rounded-full border border-zinc-300 px-4 py-1.5 text-sm font-bold dark:border-zinc-700">← Back</button>
         <h1 className="text-lg font-extrabold">{title}</h1>
       </header>
-      <div className="flex-1 overflow-y-auto px-5 pb-8">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 [-webkit-overflow-scrolling:touch]">{children}</div>
     </>
   );
 }
