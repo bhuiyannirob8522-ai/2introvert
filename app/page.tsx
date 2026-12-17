@@ -19,7 +19,8 @@ const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("home");
   const [settings, setSettings] = useState<Settings>({ sound: true, alerts: true, dark: false });
-  const [online, setOnline] = useState(128);
+  const [online, setOnline] = useState<number | null>(null);
+  const [floatEmoji, setFloatEmoji] = useState("");
   const [region, setRegion] = useState<Region>("worldwide");
   const [agreed, setAgreed] = useState(false);
   const [modal, setModal] = useState<string | null>(null);
@@ -66,9 +67,14 @@ export default function Home() {
     setLastChat(store.loadLastChat());
     if (new URLSearchParams(window.location.search).get("ban") === "1") setScreen("ban");
     if (!WS_URL) {
-      const iv = setInterval(() => setOnline((o) => Math.max(40, o + Math.floor(Math.random() * 17) - 8)), 4000);
+      setOnline(128);
+      const iv = setInterval(() => setOnline((o) => Math.max(40, (o ?? 128) + Math.floor(Math.random() * 17) - 8)), 4000);
       return () => clearInterval(iv);
     }
+    const sock = io(WS_URL, { transports: ["polling", "websocket"] });
+    socketRef.current = sock;
+    sock.on("online", (n: number) => setOnline(n));
+    return () => { sock.disconnect(); socketRef.current = null; };
   }, []);
 
   useEffect(() => {
@@ -174,6 +180,10 @@ export default function Home() {
         const s = io(WS_URL, { transports: ["polling", "websocket"] });
         socketRef.current = s;
         s.on("online", (n: number) => setOnline(n));
+      }
+      if (!(socketRef.current as unknown as { _handlers?: boolean })._handlers) {
+        const s = socketRef.current;
+        (s as unknown as { _handlers?: boolean })._handlers = true;
         s.on("matched", (data: { strangerId: string; country?: { flag: string; name: string } }) => {
           strangerIdRef.current = data.strangerId;
           setCountry(data.country ?? null);
@@ -186,8 +196,11 @@ export default function Home() {
           beep();
         });
         s.on("typing", (v: boolean) => setTyping(v));
-        s.on("reaction", (emoji: string) =>
-          setMessages((prev) => { const c = [...prev]; for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "me") { c[i] = { ...c[i], reaction: emoji }; break; } return c; }));
+        s.on("reaction", (emoji: string) => {
+          setFloatEmoji(emoji);
+          setTimeout(() => setFloatEmoji(""), 1600);
+          setMessages((prev) => { const c = [...prev]; for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "me") { c[i] = { ...c[i], reaction: emoji }; break; } return c; });
+        });
         s.on("stranger-left", () => { systemNotice("Stranger left the chat."); setStatus("Disconnected"); });
         s.on("reconnecting", () => setStatus("Stranger has a weak signal. Reconnecting..."));
         s.on("friend-yes", () => addFriend());
@@ -240,6 +253,8 @@ export default function Home() {
   };
 
   const react = (emoji: string) => {
+    setFloatEmoji(emoji);
+    setTimeout(() => setFloatEmoji(""), 1600);
     setMessages((prev) => {
       const c = [...prev];
       for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "stranger") { c[i] = { ...c[i], reaction: emoji }; break; }
@@ -344,7 +359,7 @@ export default function Home() {
               <p className="mt-3 text-[15px] text-zinc-500 dark:text-zinc-400">Talk to one random stranger. Text only. No signup.</p>
               <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-zinc-100 px-4 py-1.5 text-sm font-semibold dark:bg-zinc-800">
                 <span className="search-dot inline-block h-2.5 w-2.5 rounded-full bg-[#28B45A]" />
-                {online} people online
+                {online === null ? "Connecting…" : `${online} people online`}
               </p>
             </div>
 
@@ -395,7 +410,7 @@ export default function Home() {
             {[0, 1, 2].map((i) => <span key={i} className="search-dot h-4 w-4 rounded-full bg-[#5B1E7A]" style={{ animationDelay: `${i * 0.2}s` }} />)}
           </div>
           <h1 className="text-2xl font-extrabold">Looking for a stranger...</h1>
-          <p className="text-sm text-zinc-500">{online} people online · {region === "bangladesh" ? "Only Bangladesh 🇧🇩" : "Worldwide"}</p>
+          <p className="text-sm text-zinc-500">{online === null ? "Connecting…" : `${online} people online`} · {region === "bangladesh" ? "Only Bangladesh 🇧🇩" : "Worldwide"}</p>
           <button onClick={() => { demoTimers.current.forEach(clearTimeout); socketRef.current?.emit("leave-queue"); setScreen("home"); }}
             className="rounded-full border border-zinc-300 px-8 py-3 font-bold dark:border-zinc-700">Cancel search</button>
         </div>
@@ -451,6 +466,7 @@ export default function Home() {
                 Stranger is typing...
               </div>
             )}
+            {floatEmoji && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"><span className="animate-bounce text-7xl drop-shadow-lg">{floatEmoji}</span></div>}
             {friendPrompt && (
               <div className="fade-up mx-auto max-w-[92%] rounded-3xl border border-[#28B45A]/40 bg-green-50 p-4 text-center dark:bg-green-950/40">
                 <Heart className="mx-auto text-[#28B45A]" />
