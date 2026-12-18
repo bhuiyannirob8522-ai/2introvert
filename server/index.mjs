@@ -54,7 +54,7 @@ io.on("connection", (socket) => {
   });
   socket.on("leave-queue", () => leaveRoom(socket, false));
   socket.on("leave", () => leaveRoom(socket));
-  socket.on("message", ({ text } = {}) => {
+  socket.on("message", ({ text, id, replyTo } = {}) => {
     const info = peerOf.get(socket.id);
     if (!info || typeof text !== "string") return;
     const now = Date.now();
@@ -64,10 +64,10 @@ io.on("connection", (socket) => {
     const clean = text.slice(0, 500);
     const room = rooms.get(info.roomId);
     if (room) { room.messages.push({ from: socket.id, text: clean }); room.messages = room.messages.slice(-50); }
-    io.to(info.peerId).emit("message", { text: clean });
+    io.to(info.peerId).emit("message", { text: clean, id: typeof id === "string" ? id.slice(0, 64) : undefined, replyTo: replyTo && typeof replyTo.text === "string" ? { id: String(replyTo.id || "").slice(0, 64), text: replyTo.text.slice(0, 120), from: replyTo.from === "me" ? "me" : "stranger" } : undefined });
   });
   socket.on("typing", (v) => { const i = peerOf.get(socket.id); if (i) io.to(i.peerId).emit("typing", !!v); });
-  socket.on("reaction", (emoji) => { const i = peerOf.get(socket.id); if (i) io.to(i.peerId).emit("reaction", String(emoji).slice(0, 4)); });
+  socket.on("reaction", (data) => { const i = peerOf.get(socket.id); if (!i) return; const emoji = typeof data === "string" ? data : data?.emoji; const msgId = typeof data === "object" ? data?.msgId : undefined; io.to(i.peerId).emit("reaction", { emoji: String(emoji || "").slice(0, 4), msgId: typeof msgId === "string" ? msgId.slice(0, 64) : undefined }); });
   socket.on("friend-yes", () => { const i = peerOf.get(socket.id); if (i) io.to(i.peerId).emit("friend-yes"); });
   socket.on("report", ({ reason, messages } = {}) => {
     // Only reported chats are captured (last 50 filtered messages) for review.

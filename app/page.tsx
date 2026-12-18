@@ -22,6 +22,8 @@ export default function Home() {
   const [online, setOnline] = useState<number | null>(null);
   const [floatEmoji, setFloatEmoji] = useState("");
   const [strangerLeft, setStrangerLeft] = useState(false);
+  const [selectedMsg, setSelectedMsg] = useState<Msg | null>(null);
+  const [replyingTo, setReplyingTo] = useState<Msg | null>(null);
   const [region, setRegion] = useState<Region>("worldwide");
   const [agreed, setAgreed] = useState(false);
   const [modal, setModal] = useState<string | null>(null);
@@ -108,8 +110,8 @@ export default function Home() {
     } catch {}
   }, [settings.sound]);
 
-  const pushMsg = useCallback((m: Omit<Msg, "id" | "ts">) => {
-    setMessages((prev) => [...prev, { ...m, id: uid(), ts: Date.now() }]);
+  const pushMsg = useCallback((m: Omit<Msg, "ts" | "id"> & { id?: string }) => {
+    setMessages((prev) => [...prev, { ...m, id: m.id || uid(), ts: Date.now() }]);
   }, []);
 
   const systemNotice = useCallback((text: string) => pushMsg({ from: "system", text }), [pushMsg]);
@@ -191,16 +193,18 @@ export default function Home() {
           setStatus("Connected"); setStrangerLeft(false); setScreen("chat");
           if (isLateNight()) systemNotice("Late-night safety tip: don't share your phone number or address, and never meet a stranger alone.");
         });
-        s.on("message", (data: { text: string }) => {
+        s.on("message", (data: { text: string; id?: string; replyTo?: { id: string; text: string; from: "me" | "stranger" } }) => {
           setTyping(false);
-          pushMsg({ from: "stranger", text: data.text, rude: isRude(data.text) });
+          pushMsg({ id: data.id, from: "stranger", text: data.text, rude: isRude(data.text), replyTo: data.replyTo ? { ...data.replyTo, from: data.replyTo.from === "me" ? "stranger" : "me" } : undefined });
           beep();
         });
         s.on("typing", (v: boolean) => setTyping(v));
-        s.on("reaction", (emoji: string) => {
+        s.on("reaction", (data: string | { emoji: string; msgId?: string }) => {
+          const emoji = typeof data === "string" ? data : data.emoji;
+          const msgId = typeof data === "string" ? undefined : data.msgId;
           setFloatEmoji(emoji);
           setTimeout(() => setFloatEmoji(""), 1600);
-          setMessages((prev) => { const c = [...prev]; for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "me") { c[i] = { ...c[i], reaction: emoji }; break; } return c; });
+          setMessages((prev) => prev.map((m) => (msgId ? m.id === msgId : m.from === "me") ? { ...m, reaction: emoji } : m));
         });
         s.on("stranger-left", () => { setStrangerLeft(true); setTyping(false); setStatus("Stranger left"); systemNotice("Stranger left the chat."); beep(); });
         s.on("reconnecting", () => setStatus("Stranger has a weak signal. Reconnecting..."));
@@ -234,11 +238,13 @@ export default function Home() {
     sendTimesRef.current.push(now);
     const { text, masked } = filterMessage(raw.slice(0, 500), socialUnlocked);
     if (isRude(raw)) flaggedRef.current = true;
-    pushMsg({ from: "me", text });
-    setInput("");
+    const msgId = uid();
+    const reply = replyingTo ? { id: replyingTo.id, text: replyingTo.text.slice(0, 120), from: replyingTo.from === "me" ? "me" as const : "stranger" as const } : undefined;
+    pushMsg({ id: msgId, from: "me", text, replyTo: reply });
+    setInput(""); setReplyingTo(null); setSelectedMsg(null);
     if (masked) systemNotice("Contact details were hidden for safety (***).");
     if (WS_URL) {
-      socketRef.current?.emit("message", { text });
+      socketRef.current?.emit("message", { text, id: msgId, replyTo: reply });
       socketRef.current?.emit("typing", false);
     } else {
       demoTurnRef.current += 1;
@@ -253,15 +259,18 @@ export default function Home() {
     }
   };
 
-  const react = (emoji: string) => {
+  const react = (emoji: string, target?: Msg) => {
     setFloatEmoji(emoji);
     setTimeout(() => setFloatEmoji(""), 1600);
+    const msgId = target?.id;
     setMessages((prev) => {
+      if (msgId) return prev.map((m) => m.id === msgId ? { ...m, reaction: emoji } : m);
       const c = [...prev];
       for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "stranger") { c[i] = { ...c[i], reaction: emoji }; break; }
       return c;
     });
-    socketRef.current?.emit("reaction", emoji);
+    socketRef.current?.emit("reaction", { emoji, msgId });
+    setSelectedMsg(null);
   };
 
   const saveCurrentChat = (msgs: Msg[]) => {
@@ -453,7 +462,8 @@ export default function Home() {
                 <p key={m.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">{m.text}</p>
               ) : (
                 <div key={m.id} className={`flex ${m.from === "me" ? "justify-end" : "justify-start"}`}>
-                  <div className="relative max-w-[82%]">
+                  <div className="relative max-w-[82%]" onClick={() => setSelectedMsg(selectedMsg?.id === m.id ? null : m)}>
+                    {m.replyTo && <div className={`mb-1 rounded-2xl border-l-4 border-[#28B45A] bg-zinc-100 px-3 py-1.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 ${m.from === "me" ? "text-right" : ""}`}><span className="font-bold">{m.replyTo.from === "me" ? "You" : "Stranger"}: </span>{m.replyTo.text}</div>}
                     <RudeBubble msg={m} />
                     {m.reaction && <span className="absolute -bottom-3 right-1 rounded-full bg-white px-1.5 text-sm shadow dark:bg-zinc-800">{m.reaction}</span>}
                   </div>
@@ -487,6 +497,19 @@ export default function Home() {
             <div className="mx-4 mb-2 rounded-2xl bg-zinc-100 p-4 text-center dark:bg-zinc-800">
               <p className="text-sm font-semibold">Stranger has left the chat.</p>
               <button onClick={() => { setStrangerLeft(false); startSearch(); }} className="mt-3 rounded-full bg-[#28B45A] px-6 py-2.5 font-bold text-white">Find new stranger</button>
+            </div>
+          )}
+          {selectedMsg && (
+            <div className="mx-4 mb-2 flex items-center gap-2 rounded-2xl bg-zinc-100 px-3 py-2 dark:bg-zinc-800">
+              <button onClick={() => { setReplyingTo(selectedMsg); setSelectedMsg(null); }} className="shrink-0 rounded-full bg-[#5B1E7A] px-4 py-1.5 text-sm font-bold text-white">Reply</button>
+              <span className="flex gap-1">{EMOJIS.map((e) => <button key={e} onClick={() => react(e, selectedMsg)} className="rounded-full p-1 text-xl transition hover:scale-125">{e}</button>)}</span>
+              <button onClick={() => setSelectedMsg(null)} className="ml-auto shrink-0 px-2 text-sm font-bold text-zinc-500">✕</button>
+            </div>
+          )}
+          {replyingTo && (
+            <div className="mx-4 mb-2 flex items-center gap-2 rounded-2xl border-l-4 border-[#28B45A] bg-zinc-100 px-3 py-2 text-sm dark:bg-zinc-800">
+              <span className="min-w-0 flex-1 truncate"><span className="font-bold">Replying to {replyingTo.from === "me" ? "yourself" : "stranger"}: </span>{replyingTo.text}</span>
+              <button onClick={() => setReplyingTo(null)} className="shrink-0 px-2 font-bold text-zinc-500">✕</button>
             </div>
           )}
           <div className="flex items-center gap-1 px-4 pb-1">

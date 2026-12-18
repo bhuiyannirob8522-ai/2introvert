@@ -7,6 +7,7 @@ export interface Msg {
   ts: number;
   rude?: boolean;
   reaction?: string;
+  replyTo?: { id: string; text: string; from: "me" | "stranger" };
 }
 export interface SavedChat { id: string; ts: number; messages: Msg[] }
 export interface Friend { id: string; nickname: string; addedAt: number; online?: boolean }
