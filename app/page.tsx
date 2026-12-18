@@ -478,15 +478,15 @@ export default function Home() {
               m.from === "system" ? (
                 <p key={m.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">{m.text}</p>
               ) : (
-                <div key={m.id} id={`msg-${m.id}`} className={`flex rounded-2xl transition-colors duration-500 ${m.from === "me" ? "justify-end" : "justify-start"} ${highlightId === m.id ? "bg-[#28B45A]/20" : ""}`}>
-                  {swipeDx.id === m.id && swipeDx.dx > 8 && <span className="mr-1 flex items-center self-center rounded-full bg-zinc-200 p-1.5 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-200" style={{ opacity: Math.min(1, swipeDx.dx / 44) }}><Reply size={16} /></span>}
+                <div key={m.id} id={`msg-${m.id}`} className={`relative flex rounded-2xl transition-colors duration-500 ${m.from === "me" ? "justify-end" : "justify-start"} ${highlightId === m.id ? "bg-[#28B45A]/20" : ""}`}>
+                  {swipeDx.id === m.id && Math.abs(swipeDx.dx) > 8 && <span className={`absolute top-1/2 -translate-y-1/2 rounded-full bg-zinc-200 p-1.5 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-200 ${m.from === "me" ? "right-1" : "left-1"}`} style={{ opacity: Math.min(1, Math.abs(swipeDx.dx) / 44) }}><Reply size={16} /></span>}
                   <div className="relative max-w-[82%]"
                     style={{ transform: swipeDx.id === m.id ? `translateX(${swipeDx.dx}px)` : undefined, transition: swipeDx.id === m.id ? "none" : "transform .18s", touchAction: "pan-y" }}
                     onClick={() => setSelectedMsg(selectedMsg?.id === m.id ? null : m)}
                     onTouchStart={(e) => { swipeRef.current = { id: m.id, x: e.touches[0].clientX, dx: 0 }; longPressRef.current = setTimeout(() => setSelectedMsg(m), 450); }}
                     onContextMenu={(e) => { e.preventDefault(); setSelectedMsg(m); }}
-                    onTouchMove={(e) => { if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; } const sw = swipeRef.current; if (!sw || sw.id !== m.id) return; const dx = Math.max(0, Math.min(64, e.touches[0].clientX - sw.x)); sw.dx = dx; setSwipeDx({ id: m.id, dx }); }}
-                    onTouchEnd={() => { if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; } const sw = swipeRef.current; if (sw && sw.id === m.id && sw.dx > 44) { setReplyingTo(m); setSelectedMsg(null); } swipeRef.current = null; setSwipeDx({ id: "", dx: 0 }); }}>
+                    onTouchMove={(e) => { if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; } const sw = swipeRef.current; if (!sw || sw.id !== m.id) return; const raw = e.touches[0].clientX - sw.x; const dx = m.from === "me" ? Math.max(-64, Math.min(0, raw)) : Math.max(0, Math.min(64, raw)); sw.dx = dx; setSwipeDx({ id: m.id, dx }); }}
+                    onTouchEnd={() => { if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; } const sw = swipeRef.current; if (sw && sw.id === m.id && Math.abs(sw.dx) > 44) { setReplyingTo(m); setSelectedMsg(null); } swipeRef.current = null; setSwipeDx({ id: "", dx: 0 }); }}>
                     <RudeBubble msg={m} onQuoteTap={(id) => { const el = document.getElementById(`msg-${id}`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setHighlightId(id); setTimeout(() => setHighlightId(""), 1600); } }} />
                     {m.reaction && <span className="absolute -bottom-3 right-1 rounded-full bg-white px-1.5 text-sm shadow dark:bg-zinc-800">{m.reaction}</span>}
                   </div>
