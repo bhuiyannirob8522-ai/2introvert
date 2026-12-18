@@ -14,17 +14,27 @@ const peerOf = new Map(); // socketId -> { roomId, peerId }
 const sendTimes = new Map();
 
 function broadcastOnline() { io.emit("online", io.engine.clientsCount); }
+function compatible(a, b) {
+  const sa = io.sockets.sockets.get(a), sb = io.sockets.sockets.get(b);
+  if (!sa || !sb) return false;
+  const okA = !sa.data.lookingFor || sa.data.lookingFor === "anyone" || sa.data.lookingFor === sb.data.gender;
+  const okB = !sb.data.lookingFor || sb.data.lookingFor === "anyone" || sb.data.lookingFor === sa.data.gender;
+  return okA && okB;
+}
 function tryMatch(region) {
   const q = queues[region];
-  while (q.length >= 2) {
-    const a = q.shift(), b = q.shift();
-    if (!io.sockets.sockets.get(a) || !io.sockets.sockets.get(b)) continue;
+  for (let i = 0; i < q.length; i++) {
+    for (let j = i + 1; j < q.length; j++) {
+      if (!compatible(q[i], q[j])) continue;
+      const b = q.splice(j, 1)[0], a = q.splice(i, 1)[0];
     const roomId = Math.random().toString(36).slice(2);
     rooms.set(roomId, { users: [a, b], messages: [], ttl: null });
     peerOf.set(a, { roomId, peerId: b });
     peerOf.set(b, { roomId, peerId: a });
-    io.to(a).emit("matched", { strangerId: b });
-    io.to(b).emit("matched", { strangerId: a });
+    io.to(a).emit("matched", { strangerId: b, gender: io.sockets.sockets.get(b)?.data.gender || "" });
+    io.to(b).emit("matched", { strangerId: a, gender: io.sockets.sockets.get(a)?.data.gender || "" });
+      i = -1; break;
+    }
   }
 }
 function leaveRoom(socket, notify = true) {
@@ -45,7 +55,9 @@ function leaveRoom(socket, notify = true) {
 }
 io.on("connection", (socket) => {
   broadcastOnline();
-  socket.on("join-queue", ({ region = "worldwide", blocked = [] } = {}) => {
+  socket.on("join-queue", ({ region = "worldwide", gender = "", lookingFor = "anyone", blocked = [] } = {}) => {
+    socket.data.gender = gender === "male" || gender === "female" ? gender : "";
+    socket.data.lookingFor = ["anyone", "male", "female"].includes(lookingFor) ? lookingFor : "anyone";
     leaveRoom(socket, false);
     const r = region === "bangladesh" ? "bangladesh" : "worldwide";
     socket.data.blocked = new Set(blocked);

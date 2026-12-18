@@ -28,6 +28,9 @@ export default function Home() {
   const swipeRef = useRef<{ id: string; x: number; dx: number } | null>(null);
   const [swipeDx, setSwipeDx] = useState<{ id: string; dx: number }>({ id: "", dx: 0 });
   const [region, setRegion] = useState<Region>("worldwide");
+  const [gender, setGender] = useState<"male" | "female" | "">("");
+  const [lookingFor, setLookingFor] = useState<"anyone" | "male" | "female">("anyone");
+  const [strangerGender, setStrangerGender] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [modal, setModal] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -71,6 +74,7 @@ export default function Home() {
     setSaved(store.loadSavedChats());
     setFriends(store.loadFriends().map((f, i) => ({ ...f, online: i % 2 === 0 })));
     setLastChat(store.loadLastChat());
+    const g = localStorage.getItem("2introvert.gender"); if (g === "male" || g === "female") setGender(g);
     if (new URLSearchParams(window.location.search).get("ban") === "1") setScreen("ban");
     if (!WS_URL) {
       setOnline(128);
@@ -190,7 +194,8 @@ export default function Home() {
       if (!(socketRef.current as unknown as { _handlers?: boolean })._handlers) {
         const s = socketRef.current;
         (s as unknown as { _handlers?: boolean })._handlers = true;
-        s.on("matched", (data: { strangerId: string; country?: { flag: string; name: string } }) => {
+        s.on("matched", (data: { strangerId: string; gender?: string; country?: { flag: string; name: string } }) => {
+          setStrangerGender(data.gender || "");
           strangerIdRef.current = data.strangerId;
           setCountry(data.country ?? null);
           setStatus("Connected"); setStrangerLeft(false); setReplyingTo(null); setSelectedMsg(null); setScreen("chat");
@@ -218,12 +223,12 @@ export default function Home() {
         s.on("reconnecting", () => setStatus("Stranger has a weak signal. Reconnecting..."));
         s.on("friend-yes", () => addFriend());
       }
-      socketRef.current.emit("join-queue", { region, blocked: store.blockedIds() });
+      socketRef.current.emit("join-queue", { region, gender, lookingFor, blocked: store.blockedIds() });
     } else {
       const t = setTimeout(startDemoChat, 1600 + Math.random() * 1800);
       demoTimers.current.push(t);
     }
-  }, [region, startDemoChat, pushMsg, beep, systemNotice]);
+  }, [region, gender, lookingFor, startDemoChat, pushMsg, beep, systemNotice]);
 
   const addFriend = useCallback(() => {
     const f: Friend = { id: strangerIdRef.current, nickname: "Stranger " + Math.floor(100 + Math.random() * 900), addedAt: Date.now(), online: true };
@@ -386,6 +391,18 @@ export default function Home() {
               <button onClick={() => setRegion("bangladesh")} className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-sm font-bold transition ${region === "bangladesh" ? "bg-[#28B45A] text-white shadow" : "text-zinc-500"}`}><MapPin size={16} /> Only Bangladesh 🇧🇩</button>
             </div>
 
+            <p className="mt-6 text-sm font-bold">I am</p>
+            <div className="mt-2 grid grid-cols-2 gap-2" role="tablist" aria-label="Your gender">
+              <button onClick={() => { setGender("male"); localStorage.setItem("2introvert.gender", "male"); }} className={`rounded-full py-3 text-sm font-bold transition ${gender === "male" ? "bg-[#027eb5] text-white shadow" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800"}`}>Male</button>
+              <button onClick={() => { setGender("female"); localStorage.setItem("2introvert.gender", "female"); }} className={`rounded-full py-3 text-sm font-bold transition ${gender === "female" ? "bg-[#d6336c] text-white shadow" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800"}`}>Female</button>
+            </div>
+            <p className="mt-4 text-sm font-bold">Chat with</p>
+            <div className="mt-2 grid grid-cols-3 gap-2" role="tablist" aria-label="Looking for">
+              {(["anyone", "male", "female"] as const).map((v) => (
+                <button key={v} onClick={() => setLookingFor(v)} className={`rounded-full py-2.5 text-sm font-bold capitalize transition ${lookingFor === v ? "bg-[#5B1E7A] text-white shadow" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800"}`}>{v}</button>
+              ))}
+            </div>
+
             <section className="mt-6 rounded-3xl border border-zinc-200 p-5 dark:border-zinc-800">
               <h2 className="font-bold">Before you start</h2>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
@@ -400,7 +417,7 @@ export default function Home() {
 
             {TURNSTILE_KEY && <p className="mt-4 text-center text-xs text-zinc-400">Bot check (Turnstile) will run before matching.</p>}
 
-            <button disabled={!agreed} onClick={startSearch}
+            <button disabled={!agreed || !gender} onClick={startSearch}
               className="mt-6 w-full rounded-full bg-[#28B45A] py-4 text-lg font-extrabold text-white shadow-lg transition enabled:active:scale-[0.98] disabled:bg-zinc-300 disabled:text-zinc-600 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-300">
               Start chatting
             </button>
@@ -440,7 +457,7 @@ export default function Home() {
           <header className="flex items-center gap-2 border-b border-zinc-100 px-3 py-3 dark:border-zinc-800">
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${status === "Connected" ? "bg-[#28B45A]" : "bg-amber-500"}`} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">Stranger {country && <span title={country.name}>{country.flag}</span>}</p>
+              <p className="truncate text-sm font-bold">Stranger{strangerGender ? <span className={strangerGender === "female" ? "text-[#d6336c]" : "text-[#027eb5]"}> · {strangerGender === "female" ? "Female" : "Male"}</span> : ""} {country && <span title={country.name}>{country.flag}</span>}</p>
               <p className="truncate text-xs text-zinc-500">{status}</p>
             </div>
             <button onClick={nextChat} className={`rounded-full px-5 py-2 text-sm font-extrabold text-white transition ${nextArmed ? "bg-red-500" : "bg-[#5B1E7A]"}`}>
