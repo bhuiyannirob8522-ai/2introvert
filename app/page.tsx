@@ -176,7 +176,7 @@ export default function Home() {
   }, [region, demoStrangerSay, systemNotice]);
 
   const startSearch = useCallback(() => {
-    setScreen("searching"); setStrangerLeft(false);
+    setScreen("searching"); setStrangerLeft(false); setReplyingTo(null); setSelectedMsg(null);
     setMessages([]); setFriendAsked(false); setFriendPrompt(false);
     if (WS_URL) {
       if (!socketRef.current) {
@@ -190,7 +190,7 @@ export default function Home() {
         s.on("matched", (data: { strangerId: string; country?: { flag: string; name: string } }) => {
           strangerIdRef.current = data.strangerId;
           setCountry(data.country ?? null);
-          setStatus("Connected"); setStrangerLeft(false); setScreen("chat");
+          setStatus("Connected"); setStrangerLeft(false); setReplyingTo(null); setSelectedMsg(null); setScreen("chat");
           if (isLateNight()) systemNotice("Late-night safety tip: don't share your phone number or address, and never meet a stranger alone.");
         });
         s.on("message", (data: { text: string; id?: string; replyTo?: { id: string; text: string; from: "me" | "stranger" } }) => {
@@ -204,9 +204,14 @@ export default function Home() {
           const msgId = typeof data === "string" ? undefined : data.msgId;
           setFloatEmoji(emoji);
           setTimeout(() => setFloatEmoji(""), 1600);
-          setMessages((prev) => prev.map((m) => (msgId ? m.id === msgId : m.from === "me") ? { ...m, reaction: emoji } : m));
+          setMessages((prev) => {
+            if (msgId) return prev.map((m) => m.id === msgId ? { ...m, reaction: emoji } : m);
+            const c = [...prev];
+            for (let i = c.length - 1; i >= 0; i--) if (c[i].from === "me") { c[i] = { ...c[i], reaction: emoji }; break; }
+            return c;
+          });
         });
-        s.on("stranger-left", () => { setStrangerLeft(true); setTyping(false); setStatus("Stranger left"); systemNotice("Stranger left the chat."); beep(); });
+        s.on("stranger-left", () => { setReplyingTo(null); setSelectedMsg(null); setStrangerLeft(true); setTyping(false); setStatus("Stranger left"); systemNotice("Stranger left the chat."); beep(); });
         s.on("reconnecting", () => setStatus("Stranger has a weak signal. Reconnecting..."));
         s.on("friend-yes", () => addFriend());
       }
