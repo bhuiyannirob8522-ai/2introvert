@@ -24,6 +24,9 @@ export default function Home() {
   const [strangerLeft, setStrangerLeft] = useState(false);
   const [selectedMsg, setSelectedMsg] = useState<Msg | null>(null);
   const [replyingTo, setReplyingTo] = useState<Msg | null>(null);
+  const [highlightId, setHighlightId] = useState("");
+  const swipeRef = useRef<{ id: string; x: number; dx: number } | null>(null);
+  const [swipeDx, setSwipeDx] = useState<{ id: string; dx: number }>({ id: "", dx: 0 });
   const [region, setRegion] = useState<Region>("worldwide");
   const [agreed, setAgreed] = useState(false);
   const [modal, setModal] = useState<string | null>(null);
@@ -461,15 +464,19 @@ export default function Home() {
             </div>
           </header>
 
-          <div ref={scrollRef} className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch]">
+          <div ref={scrollRef} className="relative min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-[#efeae2] px-4 py-4 [-webkit-overflow-scrolling:touch] dark:bg-[#0b141a]">
             {messages.map((m) =>
               m.from === "system" ? (
                 <p key={m.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">{m.text}</p>
               ) : (
-                <div key={m.id} className={`flex ${m.from === "me" ? "justify-end" : "justify-start"}`}>
-                  <div className="relative max-w-[82%]" onClick={() => setSelectedMsg(selectedMsg?.id === m.id ? null : m)}>
-                    {m.replyTo && <div className={`mb-1 rounded-2xl border-l-4 border-[#28B45A] bg-zinc-100 px-3 py-1.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 ${m.from === "me" ? "text-right" : ""}`}><span className="font-bold">{m.replyTo.from === "me" ? "You" : "Stranger"}: </span>{m.replyTo.text}</div>}
-                    <RudeBubble msg={m} />
+                <div key={m.id} id={`msg-${m.id}`} className={`flex rounded-2xl transition-colors duration-500 ${m.from === "me" ? "justify-end" : "justify-start"} ${highlightId === m.id ? "bg-[#28B45A]/20" : ""}`}>
+                  <div className="relative max-w-[82%]"
+                    style={{ transform: swipeDx.id === m.id ? `translateX(${swipeDx.dx}px)` : undefined, transition: swipeDx.id === m.id ? "none" : "transform .18s" }}
+                    onClick={() => setSelectedMsg(selectedMsg?.id === m.id ? null : m)}
+                    onTouchStart={(e) => { swipeRef.current = { id: m.id, x: e.touches[0].clientX, dx: 0 }; }}
+                    onTouchMove={(e) => { const sw = swipeRef.current; if (!sw || sw.id !== m.id) return; const dx = Math.max(0, Math.min(64, e.touches[0].clientX - sw.x)); sw.dx = dx; setSwipeDx({ id: m.id, dx }); }}
+                    onTouchEnd={() => { const sw = swipeRef.current; if (sw && sw.id === m.id && sw.dx > 44) { setReplyingTo(m); setSelectedMsg(null); } swipeRef.current = null; setSwipeDx({ id: "", dx: 0 }); }}>
+                    <RudeBubble msg={m} onQuoteTap={(id) => { const el = document.getElementById(`msg-${id}`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setHighlightId(id); setTimeout(() => setHighlightId(""), 1600); } }} />
                     {m.reaction && <span className="absolute -bottom-3 right-1 rounded-full bg-white px-1.5 text-sm shadow dark:bg-zinc-800">{m.reaction}</span>}
                   </div>
                 </div>
@@ -641,21 +648,29 @@ function SubScreen({ title, onBack, children }: { title: string; onBack: () => v
     </>
   );
 }
-function RudeBubble({ msg }: { msg: Msg }) {
+function RudeBubble({ msg, onQuoteTap }: { msg: Msg; onQuoteTap?: (id: string) => void }) {
   const [show, setShow] = useState(false);
   const mine = msg.from === "me";
   const cls = mine
-    ? "rounded-3xl rounded-br-md bg-[#28B45A] text-white"
-    : "rounded-3xl rounded-bl-md bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50";
+    ? "rounded-2xl rounded-tr-sm bg-[#d9fdd3] text-zinc-900 dark:bg-[#005c4b] dark:text-zinc-50"
+    : "rounded-2xl rounded-tl-sm bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-50";
+  const quote = msg.replyTo && (
+    <button onClick={(e) => { e.stopPropagation(); onQuoteTap?.(msg.replyTo!.id); }}
+      className={`mb-1.5 block w-full rounded-lg border-l-4 px-2.5 py-1.5 text-left ${mine ? "border-[#06cf9c] bg-black/5 dark:bg-black/25" : "border-[#53bdeb] bg-zinc-100 dark:bg-zinc-700/60"}`}>
+      <span className={`block text-xs font-bold ${mine ? "text-[#008069] dark:text-[#06cf9c]" : "text-[#027eb5] dark:text-[#53bdeb]"}`}>{msg.replyTo.from === "me" ? "You" : "Stranger"}</span>
+      <span className="block max-w-[240px] truncate text-[13px] opacity-80">{msg.replyTo.text}</span>
+    </button>
+  );
   if (msg.rude && !show) {
     return (
-      <button onClick={() => setShow(true)} className={`${cls} relative px-4 py-2.5 text-left text-[15px] shadow-sm`}>
+      <button onClick={() => setShow(true)} className={`${cls} relative px-3 py-2 text-left text-[15px] shadow-sm`}>
+        {quote}
         <span className="blur-rude">{msg.text}</span>
         <span className="absolute inset-0 flex items-center justify-center text-xs font-extrabold">Rude words · Tap to see</span>
       </button>
     );
   }
-  return <div className={`${cls} whitespace-pre-wrap break-words px-4 py-2.5 text-[15px] shadow-sm`}>{msg.text}</div>;
+  return <div className={`${cls} whitespace-pre-wrap break-words px-3 py-2 text-[15px] shadow-sm`}>{quote}{msg.text}</div>;
 }
 function CrisisModal({ onClose }: { onClose: () => void }) {
   return (
