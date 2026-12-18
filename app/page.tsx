@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark, Users, Moon, Sun, Settings as SettingsIcon, Send, MoreVertical, Flag, Ban,
-  Save, ImageDown, LogOut, Volume2, Bell, ShieldAlert, Heart, Copy, Trash2, Globe, MapPin,
+  Save, ImageDown, LogOut, Volume2, Bell, ShieldAlert, Heart, Copy, Trash2, Globe, MapPin, Reply,
 } from "lucide-react";
 import { io, type Socket } from "socket.io-client";
 import { Logo, Modal, Toggle, INFO } from "@/components/ui";
