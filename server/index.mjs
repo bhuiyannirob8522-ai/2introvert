@@ -73,7 +73,7 @@ io.on("connection", (socket) => {
     const times = (sendTimes.get(socket.id) || []).filter((t) => now - t < 5000);
     if (times.length >= 6) { socket.emit("rate-limited"); return; }
     times.push(now); sendTimes.set(socket.id, times);
-    const clean = text.slice(0, 500);
+    const clean = text.slice(0, 5000);
     const room = rooms.get(info.roomId);
     if (room) { room.messages.push({ from: socket.id, text: clean }); room.messages = room.messages.slice(-50); }
     io.to(info.peerId).emit("message", { text: clean, id: typeof id === "string" ? id.slice(0, 64) : undefined, replyTo: replyTo && typeof replyTo.text === "string" ? { id: String(replyTo.id || "").slice(0, 64), text: replyTo.text.slice(0, 120), from: replyTo.from === "me" ? "me" : "stranger" } : undefined });

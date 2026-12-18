@@ -25,6 +25,7 @@ export default function Home() {
   const [selectedMsg, setSelectedMsg] = useState<Msg | null>(null);
   const [replyingTo, setReplyingTo] = useState<Msg | null>(null);
   const [highlightId, setHighlightId] = useState("");
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeRef = useRef<{ id: string; x: number; dx: number } | null>(null);
   const [swipeDx, setSwipeDx] = useState<{ id: string; dx: number }>({ id: "", dx: 0 });
   const [region, setRegion] = useState<Region>("worldwide");
@@ -249,7 +250,7 @@ export default function Home() {
       return;
     }
     sendTimesRef.current.push(now);
-    const { text, masked } = filterMessage(raw.slice(0, 500), socialUnlocked);
+    const { text, masked } = filterMessage(raw, socialUnlocked);
     if (isRude(raw)) flaggedRef.current = true;
     const msgId = uid();
     const reply = replyingTo ? { id: replyingTo.id, text: replyingTo.text.slice(0, 120), from: replyingTo.from === "me" ? "me" as const : "stranger" as const } : undefined;
@@ -490,9 +491,10 @@ export default function Home() {
                   <div className="relative max-w-[82%]"
                     style={{ transform: swipeDx.id === m.id ? `translateX(${swipeDx.dx}px)` : undefined, transition: swipeDx.id === m.id ? "none" : "transform .18s" }}
                     onClick={() => setSelectedMsg(selectedMsg?.id === m.id ? null : m)}
-                    onTouchStart={(e) => { swipeRef.current = { id: m.id, x: e.touches[0].clientX, dx: 0 }; }}
-                    onTouchMove={(e) => { const sw = swipeRef.current; if (!sw || sw.id !== m.id) return; const dx = Math.max(0, Math.min(64, e.touches[0].clientX - sw.x)); sw.dx = dx; setSwipeDx({ id: m.id, dx }); }}
-                    onTouchEnd={() => { const sw = swipeRef.current; if (sw && sw.id === m.id && sw.dx > 44) { setReplyingTo(m); setSelectedMsg(null); } swipeRef.current = null; setSwipeDx({ id: "", dx: 0 }); }}>
+                    onTouchStart={(e) => { swipeRef.current = { id: m.id, x: e.touches[0].clientX, dx: 0 }; longPressRef.current = setTimeout(() => setSelectedMsg(m), 450); }}
+                    onContextMenu={(e) => { e.preventDefault(); setSelectedMsg(m); }}
+                    onTouchMove={(e) => { if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; } const sw = swipeRef.current; if (!sw || sw.id !== m.id) return; const dx = Math.max(0, Math.min(64, e.touches[0].clientX - sw.x)); sw.dx = dx; setSwipeDx({ id: m.id, dx }); }}
+                    onTouchEnd={() => { if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; } const sw = swipeRef.current; if (sw && sw.id === m.id && sw.dx > 44) { setReplyingTo(m); setSelectedMsg(null); } swipeRef.current = null; setSwipeDx({ id: "", dx: 0 }); }}>
                     <RudeBubble msg={m} onQuoteTap={(id) => { const el = document.getElementById(`msg-${id}`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setHighlightId(id); setTimeout(() => setHighlightId(""), 1600); } }} />
                     {m.reaction && <span className="absolute -bottom-3 right-1 rounded-full bg-white px-1.5 text-sm shadow dark:bg-zinc-800">{m.reaction}</span>}
                   </div>
@@ -541,13 +543,10 @@ export default function Home() {
               <button onClick={() => setReplyingTo(null)} className="shrink-0 px-2 font-bold text-zinc-500">✕</button>
             </div>
           )}
-          <div className="flex items-center gap-1 px-4 pb-1">
-            {EMOJIS.map((e) => <button key={e} onClick={() => react(e)} aria-label={`React ${e}`} className="rounded-full p-1.5 text-xl transition hover:scale-125">{e}</button>)}
-          </div>
 
           <div className="border-t border-zinc-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 dark:border-zinc-800">
             <div className="flex items-end gap-2">
-              <textarea value={input} rows={1} maxLength={500}
+              <textarea value={input} rows={1}
                 onChange={(e) => { setInput(e.target.value); socketRef.current?.emit("typing", e.target.value.length > 0); }}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
                 placeholder={cooldown ? `Wait ${cooldown}s...` : "Type a message..."}
