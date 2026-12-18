@@ -550,7 +550,6 @@ export default function Home() {
               <button onClick={send} disabled={!input.trim() || cooldown > 0} aria-label="Send"
                 className="shrink-0 rounded-full bg-[#28B45A] p-3.5 text-white shadow transition enabled:active:scale-95 disabled:opacity-40"><Send size={20} /></button>
             </div>
-            <p className="mt-1 text-right text-[11px] text-zinc-400">{input.length}/500</p>
           </div>
         </>
       )}
