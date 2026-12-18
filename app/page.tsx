@@ -370,7 +370,6 @@ export default function Home() {
           <header className="flex items-center justify-between px-4 pt-4">
             <Logo size="text-2xl" />
             <div className="flex items-center gap-1">
-              <IconBtn label="Saved chats" onClick={() => { setSaved(store.loadSavedChats()); setScreen("saved"); }}><Bookmark size={21} /></IconBtn>
               <IconBtn label="Friends" onClick={() => setScreen("friends")}><Users size={21} /></IconBtn>
               <IconBtn label="Toggle dark mode" onClick={() => updateSettings({ dark: !settings.dark })}>{settings.dark ? <Sun size={21} /> : <Moon size={21} />}</IconBtn>
               <IconBtn label="Settings" onClick={() => setModal("settings")}><SettingsIcon size={21} /></IconBtn>
@@ -423,13 +422,6 @@ export default function Home() {
               Start chatting
             </button>
             {!WS_URL && <p className="mt-2 text-center text-xs text-zinc-400">Demo mode — a simulated stranger will chat with you.</p>}
-
-            {lastChat && lastChat.length > 0 && (
-              <button onClick={() => { saveCurrentChat(lastChat); store.clearLastChat(); setLastChat(null); }}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-zinc-300 py-3 text-sm font-bold dark:border-zinc-700">
-                <Save size={17} /> Save last chat on this phone
-              </button>
-            )}
           </div>
 
           <footer className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-zinc-100 px-4 py-4 text-[13px] font-medium text-zinc-500 dark:border-zinc-800">
@@ -470,7 +462,6 @@ export default function Home() {
                 <div className="fade-up absolute right-0 top-11 z-40 w-64 rounded-2xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
                   <MenuItem icon={<Flag size={17} />} label="Report stranger" onClick={() => { setMenuOpen(false); setReportOpen(true); }} />
                   <MenuItem icon={<Ban size={17} />} label="Block stranger (30 days)" onClick={() => { store.blockStranger(strangerIdRef.current); setMenuOpen(false); endChat(false); startSearch(); }} />
-                  <MenuItem icon={<ImageDown size={17} />} label="Save chat as picture" onClick={saveAsPicture} />
                   <div className="border-t border-zinc-100 px-3 dark:border-zinc-800">
                     <Toggle label="Sound" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
                     <Toggle label="Dark mode" value={settings.dark} onChange={(v) => updateSettings({ dark: v })} />
@@ -557,26 +548,6 @@ export default function Home() {
             <p className="mt-1 text-right text-[11px] text-zinc-400">{input.length}/500</p>
           </div>
         </>
-      )}
-
-      {/* ---------- SAVED ---------- */}
-      {screen === "saved" && (
-        <SubScreen title="Saved chats" onBack={() => setScreen("home")}>
-          <p className="text-sm text-zinc-500">Stored only on this phone. Auto-deleted after 24 hours. Max 5 saves per day.</p>
-          {saved.length === 0 && <p className="mt-8 text-center text-zinc-400">No saved chats yet.</p>}
-          {saved.map((c) => (
-            <div key={c.id} className="mt-4 rounded-3xl border border-zinc-200 p-4 dark:border-zinc-800">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-zinc-500">{new Date(c.ts).toLocaleString()}</p>
-                <button aria-label="Delete saved chat" className="p-1 text-red-500" onClick={() => { store.deleteSavedChat(c.id); setSaved(store.loadSavedChats()); }}><Trash2 size={17} /></button>
-              </div>
-              <div className="mt-2 space-y-1 text-sm">
-                {c.messages.slice(0, 20).map((m) => <p key={m.id}><b>{m.from === "me" ? "You" : "Stranger"}:</b> {m.text}</p>)}
-              </div>
-            </div>
-          ))}
-          {saved.length > 0 && <button className="mt-6 w-full rounded-full border border-red-300 py-3 font-bold text-red-500" onClick={() => { store.deleteAllSavedChats(); setSaved([]); }}>Delete all</button>}
-        </SubScreen>
       )}
 
       {/* ---------- FRIENDS ---------- */}
