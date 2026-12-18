@@ -479,8 +479,9 @@ export default function Home() {
                 <p key={m.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">{m.text}</p>
               ) : (
                 <div key={m.id} id={`msg-${m.id}`} className={`flex rounded-2xl transition-colors duration-500 ${m.from === "me" ? "justify-end" : "justify-start"} ${highlightId === m.id ? "bg-[#28B45A]/20" : ""}`}>
+                  {swipeDx.id === m.id && swipeDx.dx > 8 && <span className="mr-1 flex items-center self-center rounded-full bg-zinc-200 p-1.5 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-200" style={{ opacity: Math.min(1, swipeDx.dx / 44) }}><Reply size={16} /></span>}
                   <div className="relative max-w-[82%]"
-                    style={{ transform: swipeDx.id === m.id ? `translateX(${swipeDx.dx}px)` : undefined, transition: swipeDx.id === m.id ? "none" : "transform .18s" }}
+                    style={{ transform: swipeDx.id === m.id ? `translateX(${swipeDx.dx}px)` : undefined, transition: swipeDx.id === m.id ? "none" : "transform .18s", touchAction: "pan-y" }}
                     onClick={() => setSelectedMsg(selectedMsg?.id === m.id ? null : m)}
                     onTouchStart={(e) => { swipeRef.current = { id: m.id, x: e.touches[0].clientX, dx: 0 }; longPressRef.current = setTimeout(() => setSelectedMsg(m), 450); }}
                     onContextMenu={(e) => { e.preventDefault(); setSelectedMsg(m); }}
@@ -529,9 +530,13 @@ export default function Home() {
             </div>
           )}
           {replyingTo && (
-            <div className="mx-4 mb-2 flex items-center gap-2 rounded-2xl border-l-4 border-[#28B45A] bg-zinc-100 px-3 py-2 text-sm dark:bg-zinc-800">
-              <span className="min-w-0 flex-1 truncate"><span className="font-bold">Replying to {replyingTo.from === "me" ? "yourself" : "stranger"}: </span>{replyingTo.text}</span>
-              <button onClick={() => setReplyingTo(null)} className="shrink-0 px-2 font-bold text-zinc-500">✕</button>
+            <div className="mx-3 mb-2 flex items-stretch gap-2 overflow-hidden rounded-xl bg-white shadow dark:bg-zinc-800">
+              <div className={`w-1 shrink-0 ${replyingTo.from === "me" ? "bg-[#06cf9c]" : "bg-[#53bdeb]"}`} />
+              <div className="min-w-0 flex-1 py-2">
+                <p className={`text-[13px] font-bold ${replyingTo.from === "me" ? "text-[#008069] dark:text-[#06cf9c]" : "text-[#027eb5] dark:text-[#53bdeb]"}`}>{replyingTo.from === "me" ? "You" : "Stranger"}</p>
+                <p className="truncate text-sm text-zinc-600 dark:text-zinc-300">{replyingTo.text}</p>
+              </div>
+              <button onClick={() => setReplyingTo(null)} aria-label="Cancel reply" className="shrink-0 px-3 font-bold text-zinc-500">✕</button>
             </div>
           )}
 
